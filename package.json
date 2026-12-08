@@ -1,0 +1,14 @@
+{
+  "name": "wizards-chess-3d",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "3D Harry Potter Wizard's Chess with stone combat & Persian interactive tutorial",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "three": "^0.183.2"
+  }
+}
