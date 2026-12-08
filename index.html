@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>شطرنج جادوگرها ۳ بعدی | Wizard's Chess 3D</title>
+  <title>شطرنج جنگی سه‌بعدی | Wizard's Chess 3D</title>
   <style>
     * {
       box-sizing: border-box;
@@ -15,7 +15,7 @@
 
     body {
       font-family: Tahoma, 'Vazirmatn', 'Segoe UI', sans-serif;
-      background: #090b12;
+      background: #07090f;
       color: #f3f4f6;
       overflow: hidden;
       width: 100vw;
@@ -29,7 +29,6 @@
       touch-action: none;
     }
 
-    /* Top HUD */
     .hud-top {
       position: fixed;
       top: 10px;
@@ -52,41 +51,51 @@
 
     .brand-box {
       pointer-events: auto;
-      background: rgba(15, 19, 30, 0.85);
-      border: 1px solid rgba(212, 175, 55, 0.45);
+      background: rgba(14, 18, 28, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.5);
       backdrop-filter: blur(8px);
       padding: 8px 14px;
       border-radius: 12px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 4px 22px rgba(0, 0, 0, 0.6);
     }
 
     .brand-title {
       font-size: 15px;
       font-weight: bold;
       color: #fbbf24;
-      text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
     }
 
     .turn-badge {
       font-size: 13px;
       padding: 4px 10px;
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       color: #fff;
       font-weight: bold;
     }
 
     .turn-badge.check {
-      background: rgba(239, 68, 68, 0.85);
-      animation: pulse 0.9s infinite alternate;
+      background: rgba(239, 68, 68, 0.9);
+      animation: pulse 0.85s infinite alternate;
     }
 
     .turn-badge.mate {
       background: linear-gradient(135deg, #d97706, #b45309);
       color: #fff;
+    }
+
+    .kill-counter {
+      font-size: 12px;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.45);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      padding: 4px 9px;
+      border-radius: 8px;
     }
 
     @keyframes pulse {
@@ -98,19 +107,26 @@
       pointer-events: auto;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
-      background: rgba(15, 19, 30, 0.85);
+      background: rgba(14, 18, 28, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(8px);
       padding: 6px;
       border-radius: 12px;
     }
 
+    .bar-label {
+      font-size: 11px;
+      color: #9ca3af;
+      padding: 0 4px;
+    }
+
     button {
       font-family: inherit;
       cursor: pointer;
       border: 1px solid rgba(255, 255, 255, 0.15);
-      background: rgba(30, 37, 54, 0.9);
+      background: rgba(30, 37, 54, 0.92);
       color: #e5e7eb;
       padding: 7px 11px;
       border-radius: 8px;
@@ -120,7 +136,7 @@
 
     button:hover {
       background: rgba(55, 65, 92, 0.95);
-      border-color: rgba(251, 191, 36, 0.5);
+      border-color: rgba(251, 191, 36, 0.55);
     }
 
     button.active {
@@ -131,42 +147,6 @@
       box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
     }
 
-    button.hp-special {
-      border-color: rgba(56, 189, 248, 0.55);
-    }
-
-    button.hp-special.active {
-      background: linear-gradient(135deg, #0284c7, #1e3a8a);
-      border-color: #38bdf8;
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
-    }
-
-    /* Harry Potter Story Banner */
-    .story-banner {
-      pointer-events: auto;
-      background: linear-gradient(135deg, rgba(20, 30, 55, 0.92), rgba(38, 22, 12, 0.92));
-      border: 1px solid #38bdf8;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 13px;
-      line-height: 1.7;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      max-width: 720px;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
-    }
-
-    .story-banner strong {
-      color: #38bdf8;
-      font-size: 14px;
-    }
-
-    .hint-gold {
-      color: #fde047;
-    }
-
-    /* Bottom Educational Helper Bar */
     .hud-bottom {
       position: fixed;
       bottom: 12px;
@@ -180,32 +160,28 @@
 
     .guide-card {
       pointer-events: auto;
-      background: rgba(13, 17, 26, 0.88);
-      border: 1px solid rgba(251, 191, 36, 0.4);
+      background: rgba(12, 16, 25, 0.9);
+      border: 1px solid rgba(251, 191, 36, 0.42);
       backdrop-filter: blur(8px);
       border-radius: 12px;
       padding: 10px 15px;
-      max-width: 760px;
+      max-width: 780px;
       width: 100%;
       font-size: 13px;
       line-height: 1.65;
       color: #e5e7eb;
       text-align: center;
-      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65);
     }
 
     .guide-card b {
       color: #fbbf24;
     }
 
-    .tag-ron { color: #fb923c; font-weight: bold; }
-    .tag-harry { color: #38bdf8; font-weight: bold; }
-
-    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(5px);
       display: flex;
       align-items: center;
@@ -222,7 +198,7 @@
       max-width: 440px;
       width: 100%;
       text-align: center;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
     }
 
     .modal-card h2 {
@@ -253,7 +229,6 @@
       .brand-title { font-size: 13px; }
       button { padding: 6px 9px; font-size: 11px; }
       .guide-card { font-size: 12px; padding: 8px 11px; }
-      .story-banner { font-size: 12px; padding: 8px 11px; }
     }
   </style>
 
@@ -270,56 +245,56 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Top HUD -->
   <div class="hud-top">
     <div class="hud-row">
       <div class="brand-box">
-        <span class="brand-title">⚔️ شطرنج جادوگرها (هری پاتر)</span>
-        <span id="turn-badge" class="turn-badge">🤍 نوبت سفید</span>
+        <span class="brand-title">⚔️ شطرنج جادوگرها ۳ بعدی</span>
+        <span id="turn-badge" class="turn-badge">🤍 نوبت ارتش سفید</span>
+        <span id="kill-counter" class="kill-counter">⚔️ نابودشده‌ها — سفید: ۰ | سیاه: ۰</span>
       </div>
 
       <div class="controls-bar">
         <button data-mode="ai" class="active">🤖 بازی با ربات</button>
-        <button data-mode="pvp">👥 دونفره</button>
-        <button data-mode="hp" class="hp-special">⚡ مرحله فیلم هری پاتر!</button>
+        <button data-mode="pvp">👥 بازی دونفره</button>
       </div>
     </div>
 
     <div class="hud-row">
-      <div id="difficulty-bar" class="controls-bar">
-        <span style="font-size:11px;align-self:center;padding:0 4px;color:#9ca3af;">سطح ربات:</span>
-        <button data-diff="easy" class="active">آسان (آموزشی)</button>
+      <div id="ai-options" class="controls-bar">
+        <span class="bar-label">ارتش تو:</span>
+        <button data-side="w" class="active">🤍 سفید</button>
+        <button data-side="b">🖤 سیاه</button>
+        <span class="bar-label" style="margin-right:6px;">قدرت ربات:</span>
+        <button data-diff="easy" class="active">آسان</button>
         <button data-diff="medium">متوسط</button>
-        <button data-diff="hard">استاد جادوگر</button>
+        <button data-diff="hard">سخت</button>
       </div>
 
       <div class="controls-bar">
-        <button id="btn-cam">🎥 چرخش طرف زمین</button>
+        <button id="btn-action-cam" class="active">🎬 زوم سینمایی نبرد: روشن</button>
+        <button id="btn-cam">🎥 چرخش زمین</button>
         <button id="btn-sound">🔊 صدا: روشن</button>
-        <button id="btn-reset">🔄 شروع دوباره</button>
+        <button id="btn-reset">🔄 بازی جدید</button>
       </div>
     </div>
-
-    <div id="story-banner" class="story-banner hidden"></div>
   </div>
 
-  <!-- Bottom Persian Chess Teacher -->
   <div class="hud-bottom">
     <div id="piece-guide" class="guide-card">
-      روی هر مهره کلیک یا لمس کن تا قوانین حرکتش رو ببینی! با کشیدن انگشت یا موس می‌تونی دوربین سه‌بعدی رو دور تالار بچرخونی! 🏰
+      روی هر جنگجو بزن تا راه رفتنش را ببینی! خانه‌های سبز حرکت و خانه‌های قرمز دوئل شمشیر و متلاشی کردن دشمن است! ⚔️
     </div>
   </div>
 
   <!-- Pawn Promotion Modal -->
   <div id="promo-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>👑 قانون «ترقی پیاده»!</h2>
-      <p>سرباز تو به آخرین ردیف دشمن رسید! حالا طبق قوانین شطرنج به کدام جنگجو تبدیل شود؟</p>
+      <h2>👑 ارتقای سرباز در خط آخر!</h2>
+      <p>سرباز تو از خط دشمن گذشت! به کدام جنگجوی غول‌پیکر تبدیل شود؟</p>
       <div class="modal-actions">
-        <button data-promo="q" class="active">👑 وزیر (قوی‌ترین)</button>
-        <button data-promo="r">🏰 رخ (قلعه)</button>
+        <button data-promo="q" class="active">👑 وزیر جنگجو</button>
+        <button data-promo="r">🏰 رخ تبر‌به‌دست</button>
         <button data-promo="b">🧙‍♂️ فیل</button>
-        <button data-promo="n">🐴 اسب</button>
+        <button data-promo="n">🐴 شوالیه سوارکار</button>
       </div>
     </div>
   </div>
@@ -330,8 +305,7 @@
       <h2 id="end-title">پایان نبرد!</h2>
       <p id="end-desc"></p>
       <div class="modal-actions">
-        <button id="btn-play-again" class="active">⚔️ بازی دوباره</button>
-        <button id="btn-hp-from-modal" class="hp-special">⚡ تجربه مرحله فیلم هری پاتر</button>
+        <button id="btn-play-again" class="active">⚔️ نبرد دوباره از اول</button>
       </div>
     </div>
   </div>
