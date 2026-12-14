@@ -43,6 +43,7 @@ class WizardsChessGame {
     this.shockwaves = [];
     this.torches = [];
     this.dustList = [];
+    this.slashList = [];
     this.impactFlash = null;
     this.selectedRing = null;
     this.moveRing = null;
@@ -277,9 +278,10 @@ class WizardsChessGame {
   showMoveBanner(attackerName, action, preyName) {
     if (!this.moveBanner) return;
     const icon = '⚔️';
-    let html = `${icon} <b>${attackerName}</b> ${action}`;
+    let html = `${icon} <b>${attackerName}</b>`;
+    if (action) html += ` ${action}`;
     if (preyName) {
-      html += ` — <span style="color:#fca5a5;">${preyName} تکه‌تکه شد!</span>`;
+      html += ` — <span style="color:#fca5a5;">${preyName} تکه‌تکه شد! 💥</span>`;
     }
     this.moveBanner.innerHTML = html;
     this.moveBanner.classList.remove('show');
@@ -306,7 +308,7 @@ class WizardsChessGame {
     }
   }
 
-  spawnImpactFlash(pos) {
+  spawnImpactFlash(pos, maxScale = 3.6, life = 0.42) {
     const canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
@@ -326,7 +328,49 @@ class WizardsChessGame {
     spr.renderOrder = 998;
     spr.scale.set(0.5, 0.5, 1);
     this.scene.add(spr);
-    this.impactFlash = { mesh: spr, age: 0, life: 0.42, maxScale: 3.6 };
+    if (this.impactFlash) this.scene.remove(this.impactFlash.mesh);
+    this.impactFlash = { mesh: spr, age: 0, life, maxScale };
+  }
+
+
+  spawnSlashStreak(pos, angle, opts = {}) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 48;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 256, 0);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.35, 'rgba(255,240,190,0.9)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.65, 'rgba(255,240,190,0.9)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(20, 8, 216, 32, 14) : ctx.rect(20, 8, 216, 32);
+    ctx.fill();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = 'rgba(255,240,190,0.8)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(16, 24); ctx.lineTo(240, 24); ctx.stroke();
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: 0.95,
+    });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(2.3, 0.46, 1);
+    spr.rotation = 0;
+    spr.position.set(pos.x, pos.y, pos.z);
+    spr.renderOrder = 997;
+    this.scene.add(spr);
+    this.slashList.push({ mesh: spr, age: 0, life: opts.life || 0.22 });
+  }
+
+  flashScreen(strength = 1.0) {
+    const el = document.getElementById('flash-overlay');
+    if (!el) return;
+    el.style.opacity = '0.95';
+    el.style.transition = 'opacity 0.04s ease-out';
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.35s ease-out'; }, 120);
   }
 
   ensureMoveRing() {
@@ -582,7 +626,7 @@ class WizardsChessGame {
     this.shockwaves.push({ mesh: ring, age: 0, life: 0.55 });
 
     // 2. Flying severed statue head/helmet + weapon + 40 heavy jagged stone boulders!
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 54; i++) {
       let geo;
       let mat = stoneMat;
       if (i === 0) {
@@ -665,7 +709,7 @@ class WizardsChessGame {
   }
 
   // FULL CINEMATIC MOVIE DUEL when capturing an enemy piece!
-  async playMovieBattleSequence(attacker, victim, startPos, endPos, isKnight) {
+  async playMovieBattleSequence(attacker, victim, startPos, endPos, isKnight, onBoom) {
     const dir = endPos.clone().sub(startPos).normalize();
     const standPos = endPos.clone().sub(dir.clone().multiplyScalar(0.76));
 
@@ -685,21 +729,21 @@ class WizardsChessGame {
       if (side.dot(savedCamPos.clone().sub(mid)) < 0) side.negate();
       const closeCamPos = mid
         .clone()
-        .addScaledVector(side, 3.3)
-        .addScaledVector(dir, -1.2)
-        .add(new THREE.Vector3(0, 2.35, 0));
-      const closeLook = new THREE.Vector3(endPos.x, 0.75, endPos.z);
-      this.animateCameraTo(closeCamPos, closeLook, 380);
+        .addScaledVector(side, 3.15)
+        .addScaledVector(dir, -1.1)
+        .add(new THREE.Vector3(0, 2.1, 0));
+      const closeLook = new THREE.Vector3(endPos.x, 0.78, endPos.z);
+      this.animateCameraTo(closeCamPos, closeLook, 300);
     }
 
     // 1. Attacker marches / leaps aggressively up to the defender; Defender turns to face threat!
     soundFX.playStoneSlide();
     this.spawnDust(startPos, 10, 0.6);
     const defStartRot = victim.userData.statue.rotation.y;
-    await this.tweenPromise(420, (t) => {
+    await this.tweenPromise(300, (t) => {
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       attacker.position.lerpVectors(startPos, standPos, ease);
-      if (isKnight) attacker.position.y = Math.sin(t * Math.PI) * 0.95;
+      if (isKnight) attacker.position.y = Math.sin(t * Math.PI) * 1.35;
       victim.userData.statue.rotation.y = THREE.MathUtils.lerp(defStartRot, defAngle, ease);
     });
     attacker.position.y = 0;
@@ -714,60 +758,66 @@ class WizardsChessGame {
     const dR0 = defR ? defR.rotation.x : 0;
 
     // 2. FIRST STRIKE & DEFENDER SHIELD/SWORD PARRY CLASH!!
-    await this.tweenPromise(170, (t) => {
-      if (atkR) atkR.rotation.x = aR0 - t * 1.25;
-      if (defR) defR.rotation.x = dR0 - t * 0.95;
-      if (defL) defL.rotation.x = -t * 0.65;
+    await this.tweenPromise(130, (t) => {
+      if (atkR) atkR.rotation.x = aR0 - t * 1.45;
+      if (defR) defR.rotation.x = dR0 - t * 1.1;
+      if (defL) defL.rotation.x = -t * 0.75;
     });
 
-    await this.tweenPromise(95, (t) => {
-      if (atkR) atkR.rotation.x = aR0 - 1.25 + t * 1.85;
+    await this.tweenPromise(65, (t) => {
+      if (atkR) atkR.rotation.x = aR0 - 1.45 + t * 2.15;
     });
 
     // Sparks fly as defender tries to block, staggering backward!
     soundFX.playSwordClash();
     const clashPoint = standPos.clone().lerp(endPos, 0.55).add(new THREE.Vector3(0, 0.95, 0));
-    this.spawnClashSparks(clashPoint, 18);
-    this.shakeIntensity = 0.14;
+    this.spawnClashSparks(clashPoint, 24);
+    this.spawnSlashStreak(clashPoint, Math.atan2(dir.x, -dir.z), { life: 0.18 });
+    this.shakeIntensity = 0.18;
 
-    await this.tweenPromise(210, (t) => {
+    await this.tweenPromise(150, (t) => {
       // Defender reels backward from heavy blow!
-      victim.userData.bodyGroup.rotation.x = -Math.sin(t * Math.PI) * 0.24;
+      victim.userData.bodyGroup.rotation.x = -Math.sin(t * Math.PI) * 0.3;
       // Attacker winds up BOTH arms high overhead for the LETHAL FINISHER!
-      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 0.6, aR0 - 1.75, t);
-      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0, aL0 - 1.35, t);
-      attacker.userData.bodyGroup.rotation.x = -t * 0.18;
+      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 0.75, aR0 - 1.85, t);
+      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0, aL0 - 1.45, t);
+      attacker.userData.bodyGroup.rotation.x = -t * 0.22;
     });
 
     // 3. LETHAL FINISHING CLEAVE!!
-    const lungePos = endPos.clone().sub(dir.clone().multiplyScalar(0.45));
-    await this.tweenPromise(115, (t) => {
+    const lungePos = endPos.clone().sub(dir.clone().multiplyScalar(0.42));
+    const lungeImpactPoint = endPos.clone().add(new THREE.Vector3(0, 0.85, 0));
+    await this.tweenPromise(90, (t) => {
       attacker.position.lerpVectors(standPos, lungePos, t);
-      if (atkR) atkR.rotation.x = aR0 - 1.75 + t * 2.95;
-      if (atkL) atkL.rotation.x = aL0 - 1.35 + t * 2.35;
-      attacker.userData.bodyGroup.rotation.x = -0.18 + t * 0.42;
+      if (atkR) atkR.rotation.x = aR0 - 1.85 + t * 3.25;
+      if (atkL) atkL.rotation.x = aL0 - 1.45 + t * 2.55;
+      attacker.userData.bodyGroup.rotation.x = -0.22 + t * 0.45;
     });
 
-    // 4. BOOM!! Enemy statue explodes into 42 stone pieces, helmet & sword flying!
+    // 4. BOOM!! Enemy statue shatters into 54 pieces + severed helm + blade spinning!
     soundFX.playShatter();
-    this.spawnStoneExplosion(victim.position.clone(), victim);
-    this.spawnImpactFlash(victim.position.clone().add(new THREE.Vector3(0, 0.85, 0)));
     this.scene.remove(victim);
-    this.spawnDust(endPos, 10, 0.6);
+    this.spawnStoneExplosion(victim.position.clone(), victim);
+    this.spawnImpactFlash(lungeImpactPoint, 4.4, 0.4);
+    this.spawnSlashStreak(lungeImpactPoint, 0, { life: 0.24 });
+    this.flashScreen();
+    this.shakeIntensity = 0.42;
+    if (typeof onBoom === 'function') onBoom();
+    this.spawnDust(endPos, 12, 0.7);
 
-    // Pause briefly in dramatic slow-mo aftermath like the movie!
-    await new Promise((r) => setTimeout(r, 260));
+    // Pause for the slow-mo aftermath
+    await new Promise((r) => setTimeout(r, 200));
 
-    // 5. Attacker straightens armor & claims the conquered bloodied/rubble square!
-    await this.tweenPromise(300, (t) => {
-      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 1.2, aR0, t);
-      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0 + 1.0, aL0, t);
-      attacker.userData.bodyGroup.rotation.x = THREE.MathUtils.lerp(0.24, 0, t);
+    // 5. Attacker straightens armor & claims the bloodied square!
+    await this.tweenPromise(240, (t) => {
+      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 1.35, aR0, t);
+      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0 + 1.1, aL0, t);
+      attacker.userData.bodyGroup.rotation.x = THREE.MathUtils.lerp(0.26, 0, t);
       attacker.position.lerpVectors(lungePos, endPos, t);
     });
 
     if (this.actionCamEnabled) {
-      await this.animateCameraTo(savedCamPos, savedTarget, 420);
+      await this.animateCameraTo(savedCamPos, savedTarget, 360);
     }
   }
 
@@ -819,7 +869,8 @@ class WizardsChessGame {
           victim,
           startPos,
           endPos,
-          result.piece === 'n'
+          result.piece === 'n',
+          () => this.showMoveBanner(attackerName, '', preyName)
         );
         this.pieceMeshes.delete(victimSq);
         this.setMoveRing(attacker);
@@ -1146,6 +1197,20 @@ class WizardsChessGame {
       this.moveRing.scale.setScalar(1 + 0.06 * Math.sin(elapsed * 7.5));
     }
 
+    // Slash streaks: fade + grow
+    for (let i = this.slashList.length - 1; i >= 0; i--) {
+      const s = this.slashList[i];
+      s.age += dt;
+      const p = Math.min(1, s.age / s.life);
+      const sc = 2.3 * (1 + p * 0.9);
+      s.mesh.scale.set(sc, 0.46, 1);
+      s.mesh.material.opacity = Math.max(0, 0.95 * (1 - p));
+      if (p >= 1) {
+        this.scene.remove(s.mesh);
+        this.slashList.splice(i, 1);
+      }
+    }
+
     // Impact flash: expand + fade
     if (this.impactFlash) {
       const f = this.impactFlash;
@@ -1218,7 +1283,7 @@ class WizardsChessGame {
       const sw = this.shockwaves[i];
       sw.age += dt;
       const p = sw.age / sw.life;
-      const scale = 1 + p * 3.8;
+      const scale = 1 + p * 5.4;
       sw.mesh.scale.set(scale, scale, 1);
       sw.mesh.material.opacity = Math.max(0, 0.85 * (1 - p));
       if (sw.age >= sw.life) {

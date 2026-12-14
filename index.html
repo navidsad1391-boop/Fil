@@ -147,6 +147,16 @@
       box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
     }
 
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at 50% 40%, rgba(255,240,190,0.95) 0%, rgba(255,170,60,0.55) 45%, rgba(0,0,0,0) 78%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.35s ease-out;
+    }
+
     #move-banner {
       position: fixed;
       top: 92px;
@@ -304,6 +314,8 @@
       </div>
     </div>
   </div>
+
+  <div id="flash-overlay"></div>
 
   <div id="move-banner" role="status"></div>
 
