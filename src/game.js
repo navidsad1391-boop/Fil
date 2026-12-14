@@ -700,7 +700,11 @@ class WizardsChessGame {
       const t0 = performance.now();
       const tick = (now) => {
         const t = Math.min(1, (now - t0) / durationMs);
-        onUpdate(t);
+        try {
+          onUpdate(t);
+        } catch (err) {
+          // Never let a broken frame freeze the whole game!
+        }
         if (t < 1) requestAnimationFrame(tick);
         else resolve();
       };
@@ -833,6 +837,7 @@ class WizardsChessGame {
       return;
     }
 
+    try {
     const attacker = this.pieceMeshes.get(result.from);
     const startPos = squareToWorld(result.from);
     const endPos = squareToWorld(result.to);
@@ -963,6 +968,16 @@ class WizardsChessGame {
     }
 
     this.busy = false;
+    } catch (err) {
+      // Never let a crash mid-duel freeze the game!
+      console.error('Move animation broke, recovering board', err);
+      this.hideMoveBanner();
+      this.clearMoveRing();
+      this.syncBoardFromChess();
+      this.updateTagVisibility();
+      this.updateHUD();
+      this.busy = false;
+    }
   }
 
   async playKingSurrender(loserColor) {
