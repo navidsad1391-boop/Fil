@@ -30,6 +30,8 @@ class WizardsChessGame {
     this.actionCamEnabled = true;
 
     this.busy = false;
+    this.gameId = 0;
+    this._aiTimeout = null;
     this.selectedSquare = null;
     this.legalTargets = [];
     this.pendingPromotion = null;
@@ -48,6 +50,11 @@ class WizardsChessGame {
     this.selectedRing = null;
     this.moveRing = null;
     this.shakeIntensity = 0;
+    this.fovKick = 0;
+    this.timeScale = 1;
+    this.lightningList = [];
+    this.goldMotes = [];
+    this.starBurst = null;
     this.tagsVisible = true;
     this.moveBanner = document.getElementById('move-banner');
     this.moveBannerTimeout = null;
@@ -365,6 +372,128 @@ class WizardsChessGame {
     this.slashList.push({ mesh: spr, age: 0, life: opts.life || 0.22 });
   }
 
+  // HP-style jagged lightning arc between two points (clash + boom moments)
+  spawnLightningArc(a, b, opts = {}) {
+    try {
+      const segCount = 8;
+      const pts = [];
+      for (let i = 0; i <= segCount; i++) {
+        const t = i / segCount;
+        const p = a.clone().lerp(b, t);
+        if (i > 0 && i < segCount) {
+          p.x += (Math.random() - 0.5) * 0.4;
+          p.y += (Math.random() - 0.5) * 0.34;
+          p.z += (Math.random() - 0.5) * 0.4;
+        }
+        pts.push(p);
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({
+        color: opts.color || 0xfff3c0,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+      });
+      const line = new THREE.Line(geo, mat);
+      line.renderOrder = 1000;
+      this.scene.add(line);
+      this.lightningList.push({ mesh: line, age: 0, life: opts.life || 0.24 });
+
+      // One branch racing back toward the attacker — dramatic!
+      const branchStart = a.clone().lerp(b, 0.25 + Math.random() * 0.35);
+      const branchEnd = branchStart.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.3 + Math.random() * 0.35, (Math.random() - 0.5) * 0.5));
+      const bGeo = new THREE.BufferGeometry().setFromPoints([branchStart, branchEnd]);
+      const bMat = new THREE.LineBasicMaterial({
+        color: opts.color || 0xfff3c0,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+      });
+      const branch = new THREE.Line(bGeo, bMat);
+      branch.renderOrder = 999;
+      this.scene.add(branch);
+      this.lightningList.push({ mesh: branch, age: 0, life: (opts.life || 0.24) * 0.8 });
+    } catch (err) {
+      console.error('lightning fail', err);
+    }
+  }
+
+  // Rising golden motes (magic fireflies) — the "Harry Potter" glow
+  spawnGoldMotes(pos, count = 18) {
+    try {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: Math.random() < 0.5 ? 0xffd166 : 0xfff0b8,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.028 + Math.random() * 0.03, 6, 6), mat);
+        mesh.position.set(pos.x + (Math.random() - 0.5) * 0.9, pos.y + (Math.random() - 0.4) * 0.7, pos.z + (Math.random() - 0.5) * 0.9);
+        this.scene.add(mesh);
+        const a = Math.random() * Math.PI * 2;
+        this.goldMotes.push({
+          mesh,
+          vel: new THREE.Vector3(Math.cos(a) * (0.25 + Math.random() * 0.4), 1.15 + Math.random() * 1.35, Math.sin(a) * (0.25 + Math.random() * 0.4)),
+          age: 0,
+          life: 0.7 + Math.random() * 0.7,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    } catch (err) {
+      console.error('gold motes fail', err);
+    }
+  }
+
+  // Expanding 4-pointed starburst flash — the decisive "BOOM" punch
+  spawnStarBurst(pos, maxScale = 5.2, life = 0.36) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      // Four-pointed star: two rotated triangles
+      const drawStar = (rot, scale, color, alpha) => {
+        ctx.save();
+        ctx.translate(128, 128);
+        ctx.rotate(rot);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, -110); ctx.lineTo(26, -26); ctx.lineTo(110, 0); ctx.lineTo(26, 26);
+        ctx.lineTo(0, 110); ctx.lineTo(-26, 26); ctx.lineTo(-110, 0); ctx.lineTo(-26, -26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawStar(0, 1, 'rgba(255,244,214,1)', 1);
+      drawStar(Math.PI / 4, 0.55, 'rgba(255,190,90,0.9)', 1);
+      const grad = ctx.createRadialGradient(128, 128, 4, 128, 128, 60);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(1, 'rgba(255,220,140,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(128, 128, 60, 0, Math.PI * 2); ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthWrite: false, depthTest: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const spr = new THREE.Sprite(mat);
+      spr.position.set(pos.x, pos.y, pos.z);
+      spr.renderOrder = 1001;
+      spr.scale.set(0.5, 0.5, 1);
+      this.scene.add(spr);
+      if (this.starBurst) this.scene.remove(this.starBurst.mesh);
+      this.starBurst = { mesh: spr, age: 0, life, maxScale };
+    } catch (err) {
+      console.error('star burst fail', err);
+    }
+  }
+
   flashScreen(strength = 1.0) {
     const el = document.getElementById('flash-overlay');
     if (!el) return;
@@ -402,6 +531,11 @@ class WizardsChessGame {
   }
 
   startNewGame() {
+    this.gameId++;
+    if (this._aiTimeout) {
+      clearTimeout(this._aiTimeout);
+      this._aiTimeout = null;
+    }
     this.busy = false;
     this.selectedSquare = null;
     this.legalTargets = [];
@@ -424,12 +558,47 @@ class WizardsChessGame {
     // If playing Black vs AI, let White AI make first move!
     if (this.mode === 'ai' && this.playerColor === 'b') {
       this.busy = true;
-      setTimeout(async () => {
-        const aiMove = chooseAIMove(this.chess.fen(), this.difficulty);
-        if (aiMove) await this.executeMoveAnimated(aiMove);
-        else this.busy = false;
-      }, 500);
+      this.scheduleAIMove(this.gameId);
     }
+  }
+
+  // Schedule the AI turn: shows a thinking badge, always releases `busy` on failure.
+  scheduleAIMove(gid) {
+    if (gid === undefined) gid = this.gameId;
+    const badge = document.getElementById('turn-badge');
+    if (badge) {
+      const aiWhite = this.playerColor === 'b'; // AI plays the army opposite the player
+      badge.textContent = aiWhite ? '🤍 نوبت سفید — فکر می‌کند…' : '🖤 نوبت سیاه — فکر می‌کند…';
+      badge.className = 'turn-badge thinking';
+    }
+    this._aiTimeout = setTimeout(() => {
+      if (this.gameId !== gid) return; // stale move from a previous game — abort silently
+      try {
+        const aiMove = chooseAIMove(this.chess.fen(), this.difficulty);
+        if (!aiMove) {
+          this.busy = false;
+          this.updateHUD();
+          return;
+        }
+        this.executeMoveAnimated(aiMove).catch((err) => {
+          console.error('AI move broke, recovering', err);
+          this.hideMoveBanner();
+          this.clearMoveRing();
+          this.syncBoardFromChess();
+          this.updateTagVisibility();
+          this.updateHUD();
+          this.busy = false;
+        });
+      } catch (err) {
+        console.error('AI turn broke, recovering', err);
+        this.hideMoveBanner();
+        this.clearMoveRing();
+        this.syncBoardFromChess();
+        this.updateTagVisibility();
+        this.updateHUD();
+        this.busy = false;
+      }
+    }, 350);
   }
 
   animateCameraTo(targetPos, targetLookAt, dur = 500) {
@@ -714,6 +883,7 @@ class WizardsChessGame {
 
   // FULL CINEMATIC MOVIE DUEL when capturing an enemy piece!
   async playMovieBattleSequence(attacker, victim, startPos, endPos, isKnight, onBoom) {
+    try {
     const dir = endPos.clone().sub(startPos).normalize();
     const standPos = endPos.clone().sub(dir.clone().multiplyScalar(0.76));
 
@@ -733,18 +903,18 @@ class WizardsChessGame {
       if (side.dot(savedCamPos.clone().sub(mid)) < 0) side.negate();
       const closeCamPos = mid
         .clone()
-        .addScaledVector(side, 3.15)
-        .addScaledVector(dir, -1.1)
-        .add(new THREE.Vector3(0, 2.1, 0));
-      const closeLook = new THREE.Vector3(endPos.x, 0.78, endPos.z);
-      this.animateCameraTo(closeCamPos, closeLook, 300);
+        .addScaledVector(side, 3.35)
+        .addScaledVector(dir, -1.35)
+        .add(new THREE.Vector3(0, 2.35, 0));
+      const closeLook = new THREE.Vector3(endPos.x, 0.82, endPos.z);
+      this.animateCameraTo(closeCamPos, closeLook, 320);
     }
 
-    // 1. Attacker marches / leaps aggressively up to the defender; Defender turns to face threat!
+    // ── Beat 1: Attacker marches / leaps aggressively up to the defender; defender turns to face the threat!
     soundFX.playStoneSlide();
-    this.spawnDust(startPos, 10, 0.6);
+    this.spawnDust(startPos, 12, 0.6);
     const defStartRot = victim.userData.statue.rotation.y;
-    await this.tweenPromise(300, (t) => {
+    await this.tweenPromise(320, (t) => {
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       attacker.position.lerpVectors(startPos, standPos, ease);
       if (isKnight) attacker.position.y = Math.sin(t * Math.PI) * 1.35;
@@ -761,77 +931,102 @@ class WizardsChessGame {
     const aL0 = atkL ? atkL.rotation.x : 0;
     const dR0 = defR ? defR.rotation.x : 0;
 
-    // 2. FIRST STRIKE & DEFENDER SHIELD/SWORD PARRY CLASH!!
-    await this.tweenPromise(130, (t) => {
-      if (atkR) atkR.rotation.x = aR0 - t * 1.45;
-      if (defR) defR.rotation.x = dR0 - t * 1.1;
-      if (defL) defL.rotation.x = -t * 0.75;
+    // ── Beat 2: FIRST STRIKE — defender tries to parry, lightning + sparks tear through the clash!
+    await this.tweenPromise(140, (t) => {
+      if (atkR) atkR.rotation.x = aR0 - t * 1.55;
+      if (defR) defR.rotation.x = dR0 - t * 1.15;
+      if (defL) defL.rotation.x = -t * 0.8;
     });
 
-    await this.tweenPromise(65, (t) => {
-      if (atkR) atkR.rotation.x = aR0 - 1.45 + t * 2.15;
+    await this.tweenPromise(70, (t) => {
+      if (atkR) atkR.rotation.x = aR0 - 1.55 + t * 2.25;
     });
 
-    // Sparks fly as defender tries to block, staggering backward!
+    // Sparks + jagged lightning arc + streak: the parry clash!
     soundFX.playSwordClash();
+    const atkTip = standPos.clone().add(new THREE.Vector3(0, 0.92, 0));
     const clashPoint = standPos.clone().lerp(endPos, 0.55).add(new THREE.Vector3(0, 0.95, 0));
-    this.spawnClashSparks(clashPoint, 24);
-    this.spawnSlashStreak(clashPoint, Math.atan2(dir.x, -dir.z), { life: 0.18 });
-    this.shakeIntensity = 0.18;
+    this.spawnClashSparks(clashPoint, 26);
+    this.spawnLightningArc(atkTip, clashPoint, { life: 0.22 });
+    this.spawnSlashStreak(clashPoint, Math.atan2(dir.x, -dir.z), { life: 0.2 });
+    this.shakeIntensity = 0.2;
 
-    await this.tweenPromise(150, (t) => {
-      // Defender reels backward from heavy blow!
-      victim.userData.bodyGroup.rotation.x = -Math.sin(t * Math.PI) * 0.3;
-      // Attacker winds up BOTH arms high overhead for the LETHAL FINISHER!
-      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 0.75, aR0 - 1.85, t);
-      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0, aL0 - 1.45, t);
-      attacker.userData.bodyGroup.rotation.x = -t * 0.22;
+    // Defender reels backward; attacker winds up BOTH arms high overhead (slowly — the wizard breath)
+    await this.tweenPromise(250, (t) => {
+      victim.userData.bodyGroup.rotation.x = -Math.sin(t * Math.PI) * 0.32;
+      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 0.85, aR0 - 1.95, t);
+      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0, aL0 - 1.5, t);
+      attacker.userData.bodyGroup.rotation.x = -t * 0.26;
     });
 
-    // 3. LETHAL FINISHING CLEAVE!!
-    const lungePos = endPos.clone().sub(dir.clone().multiplyScalar(0.42));
+    // Wizard glow gathering on the attacker before the finisher
+    this.spawnGoldMotes(standPos.clone().add(new THREE.Vector3(0, 0.9, 0)), 12);
+
+    // ── Beat 3: LETHAL FINISHING CLEAVE — the lunge!
+    const lungePos = endPos.clone().sub(dir.clone().multiplyScalar(0.4));
     const lungeImpactPoint = endPos.clone().add(new THREE.Vector3(0, 0.85, 0));
-    await this.tweenPromise(90, (t) => {
+    await this.tweenPromise(120, (t) => {
       attacker.position.lerpVectors(standPos, lungePos, t);
-      if (atkR) atkR.rotation.x = aR0 - 1.85 + t * 3.25;
-      if (atkL) atkL.rotation.x = aL0 - 1.45 + t * 2.55;
-      attacker.userData.bodyGroup.rotation.x = -0.22 + t * 0.45;
+      attacker.position.y = Math.sin(t * Math.PI) * 0.24; // small dramatic hop
+      if (atkR) atkR.rotation.x = aR0 - 1.95 + t * 3.4;
+      if (atkL) atkL.rotation.x = aL0 - 1.5 + t * 2.6;
+      attacker.userData.bodyGroup.rotation.x = -0.26 + t * 0.52;
     });
+    attacker.position.y = 0;
 
-    // 4. BOOM!! Enemy statue shatters into 54 pieces + severed helm + blade spinning!
+    // ── Beat 4: BOOM!! — slow-mo + gold starburst + lightning + shatter!
+    this.timeScale = 0.22;
+    this.fovKick = 10;
     soundFX.playShatter();
     this.scene.remove(victim);
     this.spawnStoneExplosion(victim.position.clone(), victim);
-    this.spawnImpactFlash(lungeImpactPoint, 4.4, 0.4);
-    this.spawnSlashStreak(lungeImpactPoint, 0, { life: 0.24 });
+    this.spawnStarBurst(lungeImpactPoint, 5.4, 0.4);
+    this.spawnImpactFlash(lungeImpactPoint, 4.8, 0.4);
+    this.spawnSlashStreak(lungeImpactPoint, 0, { life: 0.26 });
+    this.spawnLightningArc(standPos.clone().add(new THREE.Vector3(0, 0.95, 0)), lungeImpactPoint, { life: 0.3 });
+    this.spawnGoldMotes(lungeImpactPoint, 26);
     this.flashScreen();
-    this.shakeIntensity = 0.42;
+    this.shakeIntensity = 0.46;
     if (typeof onBoom === 'function') onBoom();
-    this.spawnDust(endPos, 12, 0.7);
+    this.spawnDust(endPos, 14, 0.7);
 
-    // Pause for the slow-mo aftermath
-    await new Promise((r) => setTimeout(r, 200));
+    // Slow-mo aftermath window, then snap back to real time
+    await new Promise((r) => setTimeout(r, 330));
+    this.timeScale = 1;
 
-    // 5. Attacker straightens armor & claims the bloodied square!
-    await this.tweenPromise(240, (t) => {
-      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 1.35, aR0, t);
-      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0 + 1.1, aL0, t);
+    // ── Beat 5: Attacker straightens armor & claims the bloodied square!
+    await this.tweenPromise(250, (t) => {
+      if (atkR) atkR.rotation.x = THREE.MathUtils.lerp(aR0 + 1.45, aR0, t);
+      if (atkL) atkL.rotation.x = THREE.MathUtils.lerp(aL0 + 1.2, aL0, t);
       attacker.userData.bodyGroup.rotation.x = THREE.MathUtils.lerp(0.26, 0, t);
       attacker.position.lerpVectors(lungePos, endPos, t);
     });
 
     if (this.actionCamEnabled) {
-      await this.animateCameraTo(savedCamPos, savedTarget, 360);
+      await this.animateCameraTo(savedCamPos, savedTarget, 380);
+    }
+    } finally {
+      this.timeScale = 1;
+      this.fovKick = 0;
     }
   }
 
   async executeMoveAnimated(moveObj) {
+    const gid = this.gameId;
     this.busy = true;
     this.selectedSquare = null;
     this.legalTargets = [];
     this.clearHighlights();
 
-    const result = this.chess.move(moveObj);
+    let result;
+    try {
+      result = this.chess.move(moveObj);
+    } catch (err) {
+      // Illegal move object — abort cleanly instead of freezing the game!
+      console.error('Move rejected', err);
+      this.busy = false;
+      return;
+    }
     if (!result) {
       this.busy = false;
       return;
@@ -915,6 +1110,8 @@ class WizardsChessGame {
       }
 
       this.clearMoveRing();
+      // Game was restarted mid-animation — abort silently before touching the board.
+      if (this.gameId !== gid) return;
       // Pawn Promotion
       if (result.promotion) {
         this.scene.remove(attacker);
@@ -934,6 +1131,9 @@ class WizardsChessGame {
     }
 
     this.clearMoveRing();
+
+    // The game was restarted while this animation was settling — abort silently.
+    if (this.gameId !== gid) return;
 
     this.updateCheckHighlight();
     this.updateHUD();
@@ -956,14 +1156,9 @@ class WizardsChessGame {
     this.updateTagVisibility();
 
     if (this.mode === 'ai' && this.chess.turn() !== this.playerColor && !this.chess.isGameOver()) {
-      setTimeout(async () => {
-        const aiMove = chooseAIMove(this.chess.fen(), this.difficulty);
-        if (aiMove) {
-          await this.executeMoveAnimated(aiMove);
-        } else {
-          this.busy = false;
-        }
-      }, 300);
+      // Abort the scheduling if the game was restarted mid-animation.
+      if (this.gameId !== gid) return;
+      this.scheduleAIMove(gid);
       return;
     }
 
@@ -1169,7 +1364,8 @@ class WizardsChessGame {
 
   animate() {
     requestAnimationFrame(() => this.animate());
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const rawDt = Math.min(0.05, this.clock.getDelta());
+    const dt = rawDt * (this.timeScale || 1);
     const elapsed = this.clock.elapsedTime;
 
     // Flickering Hogwarts torches
@@ -1223,6 +1419,51 @@ class WizardsChessGame {
       if (p >= 1) {
         this.scene.remove(s.mesh);
         this.slashList.splice(i, 1);
+      }
+    }
+
+    // Lightning arcs: fade
+    for (let i = this.lightningList.length - 1; i >= 0; i--) {
+      const l = this.lightningList[i];
+      l.age += dt;
+      const p = Math.min(1, l.age / l.life);
+      l.mesh.material.opacity = Math.max(0, 1 - p);
+      if (p >= 1) {
+        this.scene.remove(l.mesh);
+        this.lightningList.splice(i, 1);
+      }
+    }
+
+    // Star burst: expand + fade
+    if (this.starBurst) {
+      const s = this.starBurst;
+      s.age += dt;
+      const p = Math.min(1, s.age / s.life);
+      const sc = 0.5 + (s.maxScale - 0.5) * p;
+      s.mesh.scale.set(sc, sc, 1);
+      s.mesh.material.opacity = Math.max(0, 1 - p);
+      if (p >= 1) {
+        this.scene.remove(s.mesh);
+        this.starBurst = null;
+      }
+    }
+
+    // Gold motes: rise + flicker + fade
+    for (let i = this.goldMotes.length - 1; i >= 0; i--) {
+      const m = this.goldMotes[i];
+      m.age += dt;
+      const p = Math.min(1, m.age / m.life);
+      m.mesh.position.addScaledVector(m.vel, dt);
+      m.vel.y += 0.6 * dt;
+      m.vel.x *= 0.985;
+      m.vel.z *= 0.985;
+      const flicker = 0.6 + 0.4 * Math.sin(m.age * 26 + m.phase);
+      m.mesh.material.opacity = Math.max(0, 0.95 * (1 - p) * flicker);
+      const ms = 1 - p * 0.5;
+      m.mesh.scale.setScalar(Math.max(0.2, ms));
+      if (p >= 1) {
+        this.scene.remove(m.mesh);
+        this.goldMotes.splice(i, 1);
       }
     }
 
@@ -1312,6 +1553,16 @@ class WizardsChessGame {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
       this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
       this.shakeIntensity *= 0.84;
+    }
+
+    // Cinematic FOV punch on the decisive blow!
+    if (this.fovKick > 0.05) {
+      this.camera.fov = 45 + this.fovKick;
+      this.camera.updateProjectionMatrix();
+      this.fovKick *= 0.82;
+    } else if (Math.abs(this.camera.fov - 45) > 0.01) {
+      this.camera.fov = 45;
+      this.camera.updateProjectionMatrix();
     }
 
     this.controls.update();

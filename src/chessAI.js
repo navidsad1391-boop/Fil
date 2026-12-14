@@ -76,9 +76,13 @@ function evaluateBoard(chess) {
   return score;
 }
 
-function minimax(chess, depth, alpha, beta, isMaximizing) {
+function minimax(chess, depth, alpha, beta, isMaximizing, deadline) {
   if (depth === 0 || chess.isGameOver()) {
     return evaluateBoard(chess);
+  }
+  if (Date.now() > deadline) {
+    // Never let the search block the UI forever!
+    throw new Error('SEARCH_TIMEOUT');
   }
 
   const moves = chess.moves({ verbose: true });
@@ -88,7 +92,7 @@ function minimax(chess, depth, alpha, beta, isMaximizing) {
     let best = -Infinity;
     for (const m of moves) {
       chess.move(m);
-      best = Math.max(best, minimax(chess, depth - 1, alpha, beta, false));
+      best = Math.max(best, minimax(chess, depth - 1, alpha, beta, false, deadline));
       chess.undo();
       alpha = Math.max(alpha, best);
       if (beta <= alpha) break;
@@ -98,7 +102,7 @@ function minimax(chess, depth, alpha, beta, isMaximizing) {
     let best = Infinity;
     for (const m of moves) {
       chess.move(m);
-      best = Math.min(best, minimax(chess, depth - 1, alpha, beta, true));
+      best = Math.min(best, minimax(chess, depth - 1, alpha, beta, true, deadline));
       chess.undo();
       beta = Math.min(beta, best);
       if (beta <= alpha) break;
@@ -107,9 +111,30 @@ function minimax(chess, depth, alpha, beta, isMaximizing) {
   }
 }
 
+function captureMove(moves) {
+  const captures = moves.filter((m) => m.captured);
+  if (captures.length > 0) {
+    return captures[Math.floor(Math.random() * captures.length)];
+  }
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
 export function chooseAIMove(fen, difficulty = 'easy') {
-  const chess = new Chess(fen);
-  const moves = chess.moves({ verbose: true });
+  // Safety first: a broken FEN or an ancient branch of the AI must NEVER freeze the game.
+  let chess;
+  try {
+    chess = new Chess(fen);
+  } catch (err) {
+    console.error('AI: FEN rejected', err);
+    return null;
+  }
+  let moves;
+  try {
+    moves = chess.moves({ verbose: true });
+  } catch (err) {
+    console.error('AI: moves failed', err);
+    return null;
+  }
   if (moves.length === 0) return null;
 
   // Easy mode loves dramatic captures so the player gets lots of fun sword battles, while staying beatable!
@@ -121,23 +146,31 @@ export function chooseAIMove(fen, difficulty = 'easy') {
     return moves[Math.floor(Math.random() * moves.length)];
   }
 
+  // Time-boxed search: hard mode runs a small (not blocking) search so the UI never freezes!
+  const budget = difficulty === 'hard' ? 950 : 650;
+  const deadline = Date.now() + budget;
   const depth = difficulty === 'hard' ? 3 : 2;
   const isWhite = chess.turn() === 'w';
   let bestMove = moves[0];
   let bestVal = isWhite ? -Infinity : Infinity;
 
-  moves.sort(() => Math.random() - 0.5);
-  moves.sort((a, b) => (b.captured ? 10 : 0) - (a.captured ? 10 : 0));
+  try {
+    moves.sort((a, b) => (b.captured ? 10 : 0) - (a.captured ? 10 : 0));
+    for (const m of moves) {
+      if (Date.now() > deadline) throw new Error('SEARCH_TIMEOUT');
+      chess.move(m);
+      const val = minimax(chess, depth - 1, -Infinity, Infinity, !isWhite, deadline);
+      chess.undo();
 
-  for (const m of moves) {
-    chess.move(m);
-    const val = minimax(chess, depth - 1, -Infinity, Infinity, !isWhite);
-    chess.undo();
-
-    if (isWhite ? val > bestVal : val < bestVal) {
-      bestVal = val;
-      bestMove = m;
+      if (isWhite ? val > bestVal : val < bestVal) {
+        bestVal = val;
+        bestMove = m;
+      }
     }
+  } catch (err) {
+    // Search ran out of time → fall back to a dramatic capture, never freeze!
+    console.warn('AI search timed out, using capture fallback:', err.message);
+    return captureMove(moves);
   }
   return bestMove;
 }
