@@ -5,6 +5,12 @@ import { createWarriorPiece, getPieceMaterials } from './pieces3d.js';
 import { PIECE_GUIDE_FA, chooseAIMove } from './chessAI.js';
 import { soundFX } from './audio.js';
 
+
+const SHORT_NAME_FA = {
+  p: 'سرباز', r: 'رخ 🏰', n: 'شوالیه 🐴', b: 'فیل 🧙‍♂️', q: 'وزیر 👑', k: 'شاه ⚜️'
+};
+const COLOR_NAME_FA = { w: 'ارتش سفید 🤍', b: 'ارتش سیاه 🖤' };
+
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 function squareToWorld(sq) {
@@ -36,7 +42,14 @@ class WizardsChessGame {
     this.sparkList = [];
     this.shockwaves = [];
     this.torches = [];
+    this.dustList = [];
+    this.impactFlash = null;
+    this.selectedRing = null;
+    this.moveRing = null;
     this.shakeIntensity = 0;
+    this.tagsVisible = true;
+    this.moveBanner = document.getElementById('move-banner');
+    this.moveBannerTimeout = null;
 
     this.initThree();
     this.buildDungeonHall();
@@ -248,6 +261,102 @@ class WizardsChessGame {
     this.updateCheckHighlight();
   }
 
+
+  updateTagVisibility() {
+    for (const mesh of this.pieceMeshes.values()) {
+      if (mesh.userData.tagSprite) mesh.userData.tagSprite.visible = this.tagsVisible;
+    }
+  }
+
+  toggleTags() {
+    this.tagsVisible = !this.tagsVisible;
+    this.updateTagVisibility();
+    return this.tagsVisible;
+  }
+
+  showMoveBanner(attackerName, action, preyName) {
+    if (!this.moveBanner) return;
+    const icon = '⚔️';
+    let html = `${icon} <b>${attackerName}</b> ${action}`;
+    if (preyName) {
+      html += ` — <span style="color:#fca5a5;">${preyName} تکه‌تکه شد!</span>`;
+    }
+    this.moveBanner.innerHTML = html;
+    this.moveBanner.classList.remove('show');
+    void this.moveBanner.offsetWidth;
+    this.moveBanner.classList.add('show');
+    if (this.moveBannerTimeout) clearTimeout(this.moveBannerTimeout);
+    this.moveBannerTimeout = setTimeout(() => this.moveBanner.classList.remove('show'), 1750);
+  }
+
+  hideMoveBanner() {
+    if (this.moveBannerTimeout) clearTimeout(this.moveBannerTimeout);
+    if (this.moveBanner) this.moveBanner.classList.remove('show');
+  }
+
+  spawnDust(pos, count = 12, spread = 0.5) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xcfc8b8, transparent: true, opacity: 0.85 });
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), mat);
+      m.position.set(pos.x + (Math.random() - 0.5) * spread, 0.06 + Math.random() * 0.1, pos.z + (Math.random() - 0.5) * spread);
+      this.scene.add(m);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.6 + Math.random() * 1.4;
+      this.dustList.push({ mesh: m, vel: new THREE.Vector3(Math.cos(a) * sp, 0.7 + Math.random() * 1.1, Math.sin(a) * sp), age: 0, life: 0.5 + Math.random() * 0.35 });
+    }
+  }
+
+  spawnImpactFlash(pos) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(128, 128, 8, 128, 128, 120);
+    grad.addColorStop(0, 'rgba(255, 244, 214, 1)');
+    grad.addColorStop(0.35, 'rgba(255, 180, 70, 0.85)');
+    grad.addColorStop(1, 'rgba(255, 120, 20, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const spr = new THREE.Sprite(mat);
+    spr.position.set(pos.x, pos.y, pos.z);
+    spr.renderOrder = 998;
+    spr.scale.set(0.5, 0.5, 1);
+    this.scene.add(spr);
+    this.impactFlash = { mesh: spr, age: 0, life: 0.42, maxScale: 3.6 };
+  }
+
+  ensureMoveRing() {
+    if (this.moveRing) return this.moveRing;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.52, 0.62, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 5;
+    ring.position.y = 0.04;
+    ring.visible = false;
+    this.scene.add(ring);
+    this.moveRing = ring;
+    return ring;
+  }
+
+  setMoveRing(mesh) {
+    if (!this.moveRing) return;
+    if (!mesh) { this.moveRing.visible = false; return; }
+    this.moveRing.position.set(mesh.position.x, 0.04, mesh.position.z);
+    const armyColor = (mesh && mesh.userData && mesh.userData.color) || 'w';
+    this.moveRing.material.color.setHex(armyColor === 'w' ? 0xffe1a8 : 0xff8a5c);
+    this.moveRing.visible = true;
+  }
+
+  clearMoveRing() {
+    if (this.moveRing) this.moveRing.visible = false;
+  }
+
   startNewGame() {
     this.busy = false;
     this.selectedSquare = null;
@@ -322,6 +431,7 @@ class WizardsChessGame {
     while (this.highlightGroup.children.length > 0) {
       this.highlightGroup.remove(this.highlightGroup.children[0]);
     }
+    this.selectedRing = null;
   }
 
   updateCheckHighlight() {
@@ -371,11 +481,12 @@ class WizardsChessGame {
     const selPos = squareToWorld(sq);
     const selRing = new THREE.Mesh(
       new THREE.RingGeometry(0.36, 0.47, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
     );
     selRing.rotation.x = -Math.PI / 2;
     selRing.position.set(selPos.x, 0.015, selPos.z);
     this.highlightGroup.add(selRing);
+    this.selectedRing = selRing;
 
     this.legalTargets.forEach((m) => {
       const p = squareToWorld(m.to);
@@ -583,6 +694,7 @@ class WizardsChessGame {
 
     // 1. Attacker marches / leaps aggressively up to the defender; Defender turns to face threat!
     soundFX.playStoneSlide();
+    this.spawnDust(startPos, 10, 0.6);
     const defStartRot = victim.userData.statue.rotation.y;
     await this.tweenPromise(420, (t) => {
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -639,7 +751,9 @@ class WizardsChessGame {
     // 4. BOOM!! Enemy statue explodes into 42 stone pieces, helmet & sword flying!
     soundFX.playShatter();
     this.spawnStoneExplosion(victim.position.clone(), victim);
+    this.spawnImpactFlash(victim.position.clone().add(new THREE.Vector3(0, 0.85, 0)));
     this.scene.remove(victim);
+    this.spawnDust(endPos, 10, 0.6);
 
     // Pause briefly in dramatic slow-mo aftermath like the movie!
     await new Promise((r) => setTimeout(r, 260));
@@ -685,11 +799,21 @@ class WizardsChessGame {
       const dx = endPos.x - startPos.x;
       const dz = endPos.z - startPos.z;
       attacker.userData.statue.rotation.y = Math.atan2(dx, dz);
+      this.ensureMoveRing();
+      this.setMoveRing(attacker);
+      const attackerName = SHORT_NAME_FA[result.piece] || result.piece;
+      const preyName = victim ? (SHORT_NAME_FA[victim.userData.type] || victim.userData.type) : null;
+      this.showMoveBanner(
+        attackerName,
+        `→ خانه ${result.to}`,
+        preyName ? `${preyName}` : null
+      );
 
       if (victim) {
         if (result.color === 'w') this.killsBlack++;
         else this.killsWhite++;
 
+        this.clearMoveRing();
         await this.playMovieBattleSequence(
           attacker,
           victim,
@@ -698,17 +822,22 @@ class WizardsChessGame {
           result.piece === 'n'
         );
         this.pieceMeshes.delete(victimSq);
+        this.setMoveRing(attacker);
       } else {
         const isKnight = result.piece === 'n';
+        this.spawnDust(startPos, 8, 0.6);
         soundFX.playStoneSlide();
         await this.tweenPromise(390, (t) => {
           const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
           attacker.position.lerpVectors(startPos, endPos, ease);
           if (isKnight) {
-            attacker.position.y = Math.sin(t * Math.PI) * 1.1;
+            attacker.position.y = Math.sin(t * Math.PI) * 1.25;
           }
+          this.setMoveRing(attacker);
         });
         attacker.position.y = 0;
+        this.spawnDust(endPos, isKnight ? 14 : 9, 0.55);
+        this.setMoveRing(attacker);
 
         // Castling rook movement
         if (result.flags.includes('k') || result.flags.includes('q')) {
@@ -729,6 +858,7 @@ class WizardsChessGame {
         }
       }
 
+      this.clearMoveRing();
       // Pawn Promotion
       if (result.promotion) {
         this.scene.remove(attacker);
@@ -738,6 +868,7 @@ class WizardsChessGame {
         this.scene.add(promoted);
         this.pieceMeshes.delete(result.from);
         this.pieceMeshes.set(result.to, promoted);
+        this.updateTagVisibility();
       } else {
         attacker.userData.statue.rotation.y = result.color === 'w' ? Math.PI : 0;
         this.pieceMeshes.delete(result.from);
@@ -745,6 +876,8 @@ class WizardsChessGame {
         attacker.userData.square = result.to;
       }
     }
+
+    this.clearMoveRing();
 
     this.updateCheckHighlight();
     this.updateHUD();
@@ -762,6 +895,9 @@ class WizardsChessGame {
     } else if (this.chess.inCheck()) {
       soundFX.playCheck(false);
     }
+
+    this.clearMoveRing();
+    this.updateTagVisibility();
 
     if (this.mode === 'ai' && this.chess.turn() !== this.playerColor && !this.chess.isGameOver()) {
       setTimeout(async () => {
@@ -915,6 +1051,16 @@ class WizardsChessGame {
       });
     });
 
+    // Persian name tag toggle!
+    const tagsBtn = document.getElementById('btn-tags');
+    if (tagsBtn) {
+      tagsBtn.addEventListener('click', (e) => {
+        const on = this.toggleTags();
+        e.currentTarget.classList.toggle('active', on);
+        e.currentTarget.textContent = on ? '🏷 نام جنگجوها: روشن' : '🏷 نام جنگجوها: خاموش';
+      });
+    }
+
     // Action Battle Camera toggle!
     document.getElementById('btn-action-cam').addEventListener('click', (e) => {
       this.actionCamEnabled = !this.actionCamEnabled;
@@ -980,6 +1126,51 @@ class WizardsChessGame {
       idx++;
       if (!this.busy && mesh.userData.headGroup) {
         mesh.userData.headGroup.rotation.y = Math.sin(elapsed * 1.6 + idx) * 0.08;
+      }
+      // Gentle floating of the Persian name tag so it reads clearly!
+      if (mesh.userData.tagSprite && mesh.userData.tagSprite.visible) {
+        const base = mesh.userData.tagBaseY || mesh.userData.tagSprite.position.y;
+        mesh.userData.tagBaseY = base;
+        mesh.userData.tagSprite.position.y = base + Math.sin(elapsed * 2.2 + idx) * 0.05;
+      }
+    }
+
+    // Pulse selection ring
+    if (this.selectedRing) {
+      this.selectedRing.material.opacity = 0.55 + 0.35 * Math.sin(elapsed * 6.0);
+    }
+
+    // Pulse the moving piece ring
+    if (this.moveRing && this.moveRing.visible) {
+      this.moveRing.material.opacity = 0.55 + 0.3 * Math.sin(elapsed * 7.5);
+      this.moveRing.scale.setScalar(1 + 0.06 * Math.sin(elapsed * 7.5));
+    }
+
+    // Impact flash: expand + fade
+    if (this.impactFlash) {
+      const f = this.impactFlash;
+      f.age += dt;
+      const p = Math.min(1, f.age / f.life);
+      const scale = 0.5 + (f.maxScale - 0.5) * p;
+      f.mesh.scale.set(scale, scale, 1);
+      f.mesh.material.opacity = Math.max(0, 1 - p);
+      if (p >= 1) {
+        this.scene.remove(f.mesh);
+        this.impactFlash = null;
+      }
+    }
+
+    // Dust puffs
+    for (let i = this.dustList.length - 1; i >= 0; i--) {
+      const d = this.dustList[i];
+      d.age += dt;
+      d.mesh.position.addScaledVector(d.vel, dt);
+      d.vel.y -= 1.8 * dt;
+      d.mesh.material.opacity = Math.max(0, 0.85 * (1 - d.age / d.life));
+      d.mesh.scale.setScalar(0.6 + d.age * 2.2);
+      if (d.age >= d.life) {
+        this.scene.remove(d.mesh);
+        this.dustList.splice(i, 1);
       }
     }
 

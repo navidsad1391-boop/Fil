@@ -179,6 +179,78 @@ function makeBattleAxe(weaponMat, accentMat, scale = 1) {
   return g;
 }
 
+
+const TAG_HEIGHT = { p: 1.18, r: 1.9, n: 2.2, b: 2.1, q: 2.15, k: 2.25 };
+const SHORT_NAME = {
+  p: 'سرباز', r: 'رخ 🏰', n: 'شوالیه 🐴', b: 'فیل 🧙‍♂️', q: 'وزیر 👑', k: 'شاه ⚜️'
+};
+const tagCache = new Map();
+
+function makePieceTagCanvas(shortName) {
+  const w = 256, h = 72;
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const r = 26;
+  // rounded pill background
+  ctx.fillStyle = 'rgba(6, 8, 14, 0.72)';
+  ctx.beginPath();
+  ctx.moveTo(r, 4);
+  ctx.lineTo(w - r, 4);
+  ctx.arcTo(w - 4, 4, w - 4, 4 + r, r);
+  ctx.lineTo(w - 4, h - 4 - r);
+  ctx.arcTo(w - 4, h - 4, w - r, h - 4, r);
+  ctx.lineTo(r, h - 4);
+  ctx.arcTo(4, h - 4, 4, h - 4 - r, r);
+  ctx.lineTo(4, 4 + r);
+  ctx.arcTo(4, 4, r, 4, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.88)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // text (right-to-left)
+  ctx.font = 'bold 34px Tahoma, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff4d6';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 6;
+  ctx.fillText(shortName, w / 2, h / 2 + 1);
+  return canvas;
+}
+
+function makePieceTag(shortName) {
+  const key = shortName;
+  if (!tagCache.has(key)) {
+    const canvas = makePieceTagCanvas(shortName);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tagCache.set(key, tex);
+  }
+  const mat = new THREE.SpriteMaterial({
+    map: tagCache.get(key),
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const spr = new THREE.Sprite(mat);
+  spr.scale.set(1.55, 0.44, 1);
+  spr.renderOrder = 999;
+  return spr;
+}
+
+function addPieceTag(root, type, color) {
+  const short = SHORT_NAME[type] || type;
+  const spr = makePieceTag(short);
+  const height = TAG_HEIGHT[type] || 1.8;
+  spr.position.set(0, height, 0);
+  root.add(spr);
+  root.userData.tagSprite = spr;
+  return spr;
+}
+
 // Builds authentic medieval Lewis-chessmen / Sorcerer's Stone style stone statues with articulated arms!
 export function createWarriorPiece(type, color) {
   const mats = getPieceMaterials();
@@ -444,6 +516,8 @@ export function createWarriorPiece(type, color) {
 
     statue.add(robe, breastplate, cape, headGroup, rightArm, leftArm);
   }
+
+  const tagSprite = addPieceTag(root, type, color);
 
   root.userData = {
     type,
