@@ -282,20 +282,23 @@ class WizardsChessGame {
     return this.tagsVisible;
   }
 
-  showMoveBanner(attackerName, action, preyName) {
+  // Big top banner — always answers: who moved, which piece, from→to, what it destroyed!
+  showMoveBanner({ side, army, attackerName, from, to, preyName, promotion } = {}) {
     if (!this.moveBanner) return;
-    const icon = '⚔️';
-    let html = `${icon} <b>${attackerName}</b>`;
-    if (action) html += ` ${action}`;
+    const sq = from && to ? ` <span class="banner-sq">${from} ← ${to}</span>` : '';
+    let html = `⚔️ ${army || ''} <b class="banner-side">${side || ''}</b> · <b>${attackerName || ''}</b>${sq}`;
+    if (promotion) {
+      html += ` <span style="color:#fcd34d;">🪄 تبدیل به ${promotion}</span>`;
+    }
     if (preyName) {
-      html += ` — <span style="color:#fca5a5;">${preyName} تکه‌تکه شد! 💥</span>`;
+      html += ` <span style="color:#fda4af;">— 💥 ${preyName} تکه‌تکه شد!</span>`;
     }
     this.moveBanner.innerHTML = html;
     this.moveBanner.classList.remove('show');
     void this.moveBanner.offsetWidth;
     this.moveBanner.classList.add('show');
     if (this.moveBannerTimeout) clearTimeout(this.moveBannerTimeout);
-    this.moveBannerTimeout = setTimeout(() => this.moveBanner.classList.remove('show'), 1750);
+    this.moveBannerTimeout = setTimeout(() => this.moveBanner.classList.remove('show'), 1900);
   }
 
   hideMoveBanner() {
@@ -1053,11 +1056,20 @@ class WizardsChessGame {
       this.setMoveRing(attacker);
       const attackerName = SHORT_NAME_FA[result.piece] || result.piece;
       const preyName = victim ? (SHORT_NAME_FA[victim.userData.type] || victim.userData.type) : null;
-      this.showMoveBanner(
+      const isOpponent = this.mode === 'ai' && result.color !== this.playerColor;
+      const side = isOpponent ? 'حریف' : (this.mode === 'ai' ? 'شما' : (result.color === 'w' ? 'ارتش سفید' : 'ارتش سیاه'));
+      const army = result.color === 'w' ? '🤍' : '🖤';
+      const promoName = result.promotion ? (SHORT_NAME_FA[result.promotion] || result.promotion) : null;
+      const bannerPayload = {
+        side,
+        army,
         attackerName,
-        `→ خانه ${result.to}`,
-        preyName ? `${preyName}` : null
-      );
+        from: result.from,
+        to: result.to,
+        preyName,
+        promotion: promoName,
+      };
+      this.showMoveBanner(bannerPayload);
 
       if (victim) {
         if (result.color === 'w') this.killsBlack++;
@@ -1070,7 +1082,7 @@ class WizardsChessGame {
           startPos,
           endPos,
           result.piece === 'n',
-          () => this.showMoveBanner(attackerName, '', preyName)
+          () => this.showMoveBanner(bannerPayload)
         );
         this.pieceMeshes.delete(victimSq);
         this.setMoveRing(attacker);
