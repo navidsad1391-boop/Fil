@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1217" />
+  <title>هم‌مسیر | همراه بازیکنان RP City</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="هم‌مسیر">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span><strong>هم‌مسیر</strong><small>همراه بازیکنان RP City</small></span>
+      </a>
+      <div class="topbar-center"><span class="live-dot"></span><span>همراه مستقل بازیکنان</span><i>بدون اتصال به بازی</i></div>
+      <button class="avatar-button" id="profileButton" aria-label="پروفایل">ن</button>
+    </header>
+
+    <main class="workspace">
+      <section class="map-panel" aria-label="نقشهٔ آزمایشی">
+        <div class="map-topline">
+          <div class="map-breadcrumb"><span class="eyebrow">نقشهٔ شهر</span><span class="map-badge"><span class="live-dot"></span> نقطه‌گذاری دستی</span></div>
+          <button class="icon-button map-layers" id="resetMap" title="بازنشانی نمای نقشه" aria-label="بازنشانی نمای نقشه">⟳</button>
+        </div>
+        <div class="map-viewport" id="mapViewport">
+          <div class="map-world" id="mapWorld">
+            <img id="gameMap" class="game-map" src="./assets/map-base.png" alt="برش آزمایشی از نقشهٔ ارسال‌شدهٔ بازی" draggable="false" />
+            <div class="map-shade"></div>
+            <button class="map-pin pin-pickup hidden" id="pickupPin" aria-label="مبدأ"><span>۱</span><b>مبدأ</b></button>
+            <button class="map-pin pin-destination hidden" id="destinationPin" aria-label="مقصد"><span>۲</span><b>مقصد</b></button>
+            <div class="pin-hint" id="pinHint"><span class="crosshair">＋</span><span>برای قراردادن پین، روی نقشه بزن</span></div>
+          </div>
+          <div class="map-controls">
+            <button id="zoomIn" aria-label="بزرگ‌نمایی">＋</button><button id="zoomOut" aria-label="کوچک‌نمایی">−</button>
+          </div>
+          <div class="map-attribution">برش آزمایشی از تصویر ارسالی · نقشهٔ نهایی پس از تنظیم و تأیید</div>
+          <div class="map-legend"><span><i class="legend-dot green"></i> مبدأ</span><span><i class="legend-dot coral"></i> مقصد</span></div>
+        </div>
+        <div class="map-footer">
+          <span class="map-tip-icon">⌖</span>
+          <span><strong>جای دقیق را خودت انتخاب کن</strong><small>نقشه و موقعیت بازیکن به‌صورت دستی ثبت می‌شوند.</small></span>
+          <button class="text-button" id="clearPins">پاک‌کردن پین‌ها</button>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <div class="panel-heading">
+          <div><span class="eyebrow">درخواست سفر</span><h1 id="panelTitle">یک سفر جور کنیم</h1></div>
+          <div class="server-state"><span class="server-dot"></span><span id="serverStateText">سرور انتخاب نشده</span></div>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="نقش کاربر">
+          <button class="mode-tab active" data-mode="rider" role="tab" aria-selected="true"><span>مسافر</span><small>درخواست سفر</small></button>
+          <button class="mode-tab" data-mode="driver" role="tab" aria-selected="false"><span>راننده</span><small>درخواست‌ها</small></button>
+          <button class="mode-tab" data-mode="garage" role="tab" aria-selected="false"><span>گاراژ</span><small>خودروها</small></button>
+        </div>
+
+        <div class="panel-content" id="riderPanel">
+          <label class="field-label" for="serverInput">سرور بازی <span class="required">اجباری</span></label>
+          <div class="server-input-wrap"><span class="field-icon">◉</span><input id="serverInput" type="text" autocomplete="off" placeholder="نام دقیق سرور را وارد کن" /><span class="field-suffix">دستی</span></div>
+          <div class="location-stack">
+            <button class="location-row selected" data-pin="pickup" id="choosePickup"><span class="location-symbol start">۱</span><span class="location-copy"><small>مبدأ</small><strong id="pickupLabel">روی نقشه انتخاب کن</strong></span><span class="row-arrow">⌖</span></button>
+            <div class="location-connector"></div>
+            <button class="location-row" data-pin="destination" id="chooseDestination"><span class="location-symbol end">۲</span><span class="location-copy"><small>مقصد</small><strong id="destinationLabel">روی نقشه انتخاب کن</strong></span><span class="row-arrow">⌖</span></button>
+          </div>
+          <div class="section-row"><span class="field-label">نوع سرویس</span><span class="helper-text">مدل خاص لازم نیست</span></div>
+          <div class="service-options">
+            <button class="service-card active" data-service="normal"><span class="service-icon normal-icon">↗</span><span><strong>معمولی</strong><small>خودروی آزاد راننده</small></span><span class="radio-dot"></span></button>
+            <button class="service-card" data-service="special"><span class="service-icon special-icon">✦</span><span><strong>ویژه</strong><small>خودروی واجد شرایط</small></span><span class="radio-dot"></span></button>
+          </div>
+          <label class="field-label preference-label" for="vehiclePreference">ترجیح مدل خودرو <span class="optional">اختیاری</span></label>
+          <div class="select-wrap"><span>⌕</span><select id="vehiclePreference"><option value="">هر مدل واجدشرایط</option></select><b>⌄</b></div>
+          <div class="passenger-count-row"><label for="passengerCount">تعداد مسافران</label><div><button class="stepper" id="passengerDown" aria-label="کم‌کردن تعداد">−</button><input id="passengerCount" type="number" min="1" max="8" value="1"/><button class="stepper" id="passengerUp" aria-label="زیادکردن تعداد">＋</button></div></div>
+          <div class="section-row fare-heading"><span class="field-label">مبلغ پیشنهادی</span><span class="estimate-tag">قابل‌مذاکره</span></div>
+          <div class="fare-box"><button class="stepper" id="fareDown" aria-label="کم‌کردن مبلغ">−</button><div class="fare-value"><input id="fareInput" type="number" min="0" step="500" value="6000" inputmode="numeric" aria-label="مبلغ پیشنهادی"/><span>سکهٔ بازی</span></div><button class="stepper" id="fareUp" aria-label="زیادکردن مبلغ">＋</button></div>
+          <p class="micro-note">این فقط پیشنهاد دستی است؛ پرداخت یا انتقال سکه در برنامه انجام نمی‌شود.</p>
+          <button class="primary-button" id="requestRide"><span>ثبت درخواست</span><span class="button-arrow">←</span></button>
+          <div class="privacy-note"><span>◈</span><span>درخواست فقط به راننده‌های همین سرور می‌رسد.</span></div>
+        </div>
+
+        <div class="panel-content hidden" id="driverPanel">
+          <div class="driver-status-card"><div><span class="eyebrow">نوبت رانندگی</span><strong id="driverStatus">آفلاین</strong></div><button class="toggle" id="driverToggle" aria-label="آنلاین شدن"><span></span></button></div>
+          <label class="field-label" for="driverServer">سروری که الان در آن بازی می‌کنی</label>
+          <div class="server-input-wrap"><span class="field-icon">◉</span><input id="driverServer" type="text" placeholder="نام دقیق سرور"/><span class="field-suffix">دستی</span></div>
+          <button class="location-row driver-location" id="setDriverLocation"><span class="location-symbol start">⌖</span><span class="location-copy"><small>موقعیت فعلی داخل بازی</small><strong id="driverLocationLabel">روی نقشه ثبت نشده</strong></span><span class="row-arrow">←</span></button>
+          <div class="section-row"><span class="field-label">خودروهای این نوبت</span><button class="text-button" data-go="garage">مدیریت گاراژ</button></div>
+          <div class="driver-car-chips" id="driverCarChips"><span class="empty-state">هنوز خودرویی برای این نوبت انتخاب نشده</span></div>
+          <div class="section-row request-list-heading"><span class="field-label">درخواست‌های این سرور</span><span class="count-pill" id="requestCount">۰</span></div>
+          <article class="incoming-card" id="incomingCard"><div class="incoming-head"><span class="request-status"><i></i> درخواست آزمایشی</span><span class="request-time">همین حالا</span></div><div class="route-mini"><span class="mini-route-line"></span><span><b>مبدأ</b><small id="driverPickup">پس از ثبت درخواست</small></span><span><b>مقصد</b><small id="driverDestination">پس از ثبت درخواست</small></span></div><div class="request-meta"><span>سرویس <b id="driverService">معمولی</b></span><span>پیشنهاد <b id="driverFare">۶٬۰۰۰ سکه</b></span></div><div class="request-actions"><button class="outline-button" id="counterOffer">پیشنهاد مبلغ</button><button class="primary-button compact" id="acceptRide">پذیرفتن</button></div></article>
+          <p class="micro-note">پذیرش در این نمونه فقط روی همین دستگاه شبیه‌سازی می‌شود؛ نسخهٔ واقعی به ثبت اتمی سمت سرور نیاز دارد.</p>
+        </div>
+
+        <div class="panel-content hidden" id="garagePanel">
+          <div class="garage-intro"><span class="garage-emblem">⌘</span><span><strong>گاراژ راننده</strong><small>مدل‌هایی را که واقعاً در بازی داری ثبت کن.</small></span></div>
+          <section class="showroom-card" aria-label="نمایش سه‌بعدی خودرو">
+            <div class="showroom-top"><span class="showroom-live"><i></i> نمایش سه‌بعدی زنده</span><span class="turntable-label">چرخش ۳۶۰° · لمس و کشیدن</span></div>
+            <div class="showroom-stage" id="vehicleStage"><canvas id="vehicleCanvas" aria-label="مدل سه‌بعدی وسیله"></canvas><div class="model-loading" id="modelLoading"><span class="spinner"></span><b>در حال بارگذاری مدل…</b></div><div class="showroom-caption"><strong id="showroomName">پژو ۲۰۶</strong><small id="showroomCredit">مدل سه‌بعدی · مجوز CC BY 4.0</small></div><div class="color-swatches" aria-label="رنگ بدنه"><button class="swatch active" data-color="#e9ece8" style="--swatch:#e9ece8" aria-label="سفید"></button><button class="swatch" data-color="#18232a" style="--swatch:#18232a" aria-label="ذغالی"></button><button class="swatch" data-color="#1473a5" style="--swatch:#1473a5" aria-label="آبی"></button><button class="swatch" data-color="#a84339" style="--swatch:#a84339" aria-label="قرمز"></button></div></div>
+            <div class="showroom-models"><button class="show-model active" data-show-model="peugeot206"><span>۲۰۶</span><small>پژو ۲۰۶</small></button><button class="show-model" data-show-model="vespa"><span>🛵</span><small>وسپا کلاسیک</small></button><button class="show-model" data-show-model="charger"><span>🚘</span><small>دوج چارجر</small></button></div>
+            <a class="credits-link" href="./credits.html" target="_blank" rel="noopener">منبع، سازنده و مجوزها <span>↗</span></a>
+          </section>
+          <div class="garage-filter"><button class="filter-chip active" data-filter="all">همه</button><button class="filter-chip" data-filter="car">خودرو</button><button class="filter-chip" data-filter="motorcycle">موتور</button><button class="filter-chip" data-filter="utility">سایر</button></div>
+          <div class="vehicle-grid" id="vehicleGrid"></div>
+          <div class="model-quality-note"><span class="quality-orbit">✦</span><div><strong>پیش‌نمایش تعاملی سه‌بعدی</strong><p>سه مدل دارای انتساب و مجوز ثبت‌شده‌اند. این‌ها مدل مرجع‌اند و ادعای برابری با دارایی اختصاصی بازی یا مدل استخراج‌شده از RP City ندارند.</p></div></div>
+          <button class="primary-button" id="saveGarage"><span>ذخیرهٔ خودروهای انتخابی</span><span class="button-arrow">✓</span></button>
+        </div>
+
+        <div class="panel-content hidden" id="tripPanel">
+          <div class="trip-banner"><span class="trip-pulse"></span><div><span class="eyebrow">سفر فعال · آزمایشی</span><strong id="tripStatus">راننده قبول کرد</strong></div><span class="trip-id">#۰۱</span></div>
+          <div class="trip-people"><div class="person-row"><span class="person-avatar">ن</span><span><small>مسافر</small><strong>نام نمایشی مسافر</strong></span><span class="you-tag">شما</span></div><div class="person-row"><span class="person-avatar driver-avatar">ر</span><span><small id="tripDriverCar">راننده · خودروی انتخاب‌شده</small><strong>نام نمایشی راننده</strong></span></div></div>
+          <div class="trip-route"><div><span class="route-point start"></span><span><small>مبدأ</small><strong id="tripPickup">نقطهٔ انتخابی روی نقشه</strong></span></div><div class="trip-route-line"></div><div><span class="route-point end"></span><span><small>مقصد</small><strong id="tripDestination">نقطهٔ انتخابی روی نقشه</strong></span></div></div>
+          <div class="agreed-fare"><span>مبلغ توافق‌شده</span><strong id="tripFare">۶٬۰۰۰ <small>سکه</small></strong></div>
+          <div class="status-stepper" id="statusStepper"></div>
+          <div class="chat-box"><div class="chat-heading"><span><strong>گفت‌وگوی سفر</strong><small>فقط برای دو طرف این سفر</small></span><span class="secure-dot">●</span></div><div class="chat-messages" id="chatMessages"><div class="chat-bubble other">رسیدم؛ نزدیک نشانگرم.<time>همین حالا</time></div></div><div class="quick-replies"><button>رسیدم</button><button>کمی صبر کن</button><button>دقیقاً کجایی؟</button><button>من نزدیک نشانگرم</button></div><form class="chat-compose" id="chatForm"><input id="chatInput" placeholder="پیام بنویس…" autocomplete="off"/><button aria-label="ارسال پیام">↑</button></form></div>
+          <button class="outline-button full-width" id="cancelTrip">لغو سفر</button>
+        </div>
+
+        <div class="panel-footer"><span class="footer-mark">●</span><span>موقعیت و وضعیت سفر توسط بازیکنان ثبت می‌شود، نه بازی.</span></div>
+      </aside>
+    </main>
+
+    <nav class="mobile-nav" aria-label="بخش‌های برنامه">
+      <button class="mobile-nav-item active" data-mode="rider"><span>⌖</span><small>مسافر</small></button>
+      <button class="mobile-nav-item" data-mode="driver"><span>↗</span><small>راننده</small></button>
+      <button class="mobile-nav-item" data-mode="garage"><span>▱</span><small>گاراژ</small></button>
+    </nav>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="modal hidden" id="counterModal" role="dialog" aria-modal="true" aria-labelledby="counterTitle"><div class="modal-card"><button class="modal-close" id="closeCounter" aria-label="بستن">×</button><span class="eyebrow">مذاکرهٔ مبلغ</span><h2 id="counterTitle">یک پیشنهاد جایگزین بفرست</h2><p>این پیشنهاد تا تأیید مسافر، سفر را قطعی نمی‌کند.</p><div class="fare-box modal-fare"><button class="stepper" id="counterDown">−</button><div class="fare-value"><input id="counterFare" type="number" min="0" step="500" value="7000"/><span>سکهٔ بازی</span></div><button class="stepper" id="counterUp">＋</button></div><button class="primary-button" id="sendCounter">فرستادن پیشنهاد</button></div></div>
+  </div>
+  <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

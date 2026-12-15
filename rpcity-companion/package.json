@@ -1,0 +1,14 @@
+{
+  "name": "hammasir-rp-companion-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "نمونهٔ تعاملی همراه مستقل راننده و مسافر برای RP City",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "three": "^0.183.2"
+  }
+}
